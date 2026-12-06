@@ -97,25 +97,47 @@ async function extractPostsFromPage(page, groupUrl, maxPosts) {
     ({ fallbackGroupUrl, limit }) => {
       const results = [];
       const seenTexts = new Set();
-      const articles = Array.from(document.querySelectorAll('[role="feed"] [role="article"], [role="article"]'));
 
-      for (const article of articles) {
+      // Primary: [role="article"] not nested inside another [role="article"]
+      let candidates = Array.from(document.querySelectorAll('[role="feed"] [role="article"], [role="article"]'))
+        .filter((el) => !(el.parentElement && el.parentElement.closest('[role="article"]')));
+
+      // Fallback: top-level direct children of [role="feed"] (Facebook sometimes omits role="article" on newer layouts)
+      if (candidates.length < 2) {
+        const feedChildren = Array.from(document.querySelectorAll('[role="feed"] > div')).filter(
+          (el) => (el.innerText || '').trim().length > 20
+        );
+        if (feedChildren.length > candidates.length) {
+          candidates = feedChildren;
+        }
+      }
+
+      for (const article of candidates) {
         if (results.length >= limit) break;
 
-        // Skip nested comment articles (comments sit inside another [role="article"])
-        if (article.parentElement && article.parentElement.closest('[role="article"]')) {
+        // Skip group composer ("Write something...")
+        if (article.querySelector('[aria-label*="Create a public post"], [aria-label*="Write something"]')) {
           continue;
         }
 
-        // Extract post text from known FB text containers
+        // Extract post text from known FB text containers (including colored-background posts)
         const textBlocks = Array.from(
-          article.querySelectorAll('[data-ad-preview="message"], [data-ad-comet-preview="message"], div[dir="auto"]')
+          article.querySelectorAll(
+            '[data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"], div[dir="auto"], span[dir="auto"]'
+          )
         )
-          .filter((el) => !el.closest('form') && !el.closest('[aria-label*="Comment"]'))
+          .filter(
+            (el) =>
+              !el.closest('form') &&
+              !el.closest('[aria-label*="Comment"]') &&
+              !el.closest('[aria-label*="Write a comment"]') &&
+              !el.closest('h2') &&
+              !el.closest('h3')
+          )
           .map((el) => (el.innerText || '').trim())
-          .filter((t) => t.length >= 6);
+          .filter((t) => t.length >= 6 && !/^(Like|Comment|Share|Send|Reply|Write a comment|View more comments)$/i.test(t));
 
-        // Deduplicate overlapping nested div[dir="auto"] text blocks
+        // Deduplicate overlapping nested text blocks
         const uniqueBlocks = [];
         for (const block of textBlocks) {
           if (!uniqueBlocks.some((existing) => existing.includes(block) || block.includes(existing))) {
@@ -182,6 +204,10 @@ export async function runFetchCycle({ onProgress } = {}) {
   let groupsChecked = 0;
   let postsScanned = 0;
   let newLeads = 0;
+  let rawPostsFound = 0;
+  let skippedNoNumber = 0;
+  let skippedTooOld = 0;
+  let duplicates = 0;
 
   // 1. Fetch public groups configured for Apify (no personal FB account needed)
   if (apifyGroups.length) {
@@ -235,7 +261,8 @@ export async function runFetchCycle({ onProgress } = {}) {
 
         onProgress?.(`[Playwright] Checking group: ${group.name}`);
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
-        await sleep(randomBetween(2500, 4500));
+        await page.waitForSelector('[role="feed"], [role="article"], input[name="email"]', { timeout: 15000 }).catch(() => {});
+        await sleep(randomBetween(2500, 4000));
 
         const authIssue = await detectAuthGate(page);
         if (authIssue) {
@@ -246,15 +273,19 @@ export async function runFetchCycle({ onProgress } = {}) {
         // Gentle scroll to load latest posts
         for (let s = 0; s < 3; s += 1) {
           await page.mouse.wheel(0, 1200);
-          await sleep(randomBetween(1800, 3200));
+          await sleep(randomBetween(1800, 3000));
         }
 
         const posts = await extractPostsFromPage(page, group.url, config.maxPostsPerGroup);
+        rawPostsFound += posts.length;
         const ingested = await ingestPosts({ posts, group, source: 'playwright' });
 
         groupsChecked += 1;
         postsScanned += ingested.postsScanned;
         newLeads += ingested.newLeads;
+        skippedNoNumber += ingested.skippedNoNumber || 0;
+        skippedTooOld += ingested.skippedTooOld || 0;
+        duplicates += ingested.duplicates || 0;
         await updateGroupCheck(group.id, null);
 
         // Polite delay between groups
@@ -275,6 +306,11 @@ export async function runFetchCycle({ onProgress } = {}) {
       groupsChecked,
       postsScanned,
       newLeads,
+      rawPostsFound,
+      skippedNoNumber,
+      skippedTooOld,
+      duplicates,
+      message: `Raw posts: ${rawPostsFound} | Skipped (no phone): ${skippedNoNumber} | Skipped (>24h): ${skippedTooOld} | Duplicates: ${duplicates}`,
     };
   } finally {
     if (browser) {
