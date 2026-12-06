@@ -259,7 +259,7 @@ export async function runFetchCycle({ onProgress } = {}) {
 
         // Polite delay between groups
         if (i + 1 < playwrightGroups.length) {
-          await sleep(randomBetween(6000, 12000));
+          await sleep(randomBetween(4000, 7000));
         }
       } catch (err) {
         if (err instanceof AuthRequiredError) {

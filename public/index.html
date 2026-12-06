@@ -117,6 +117,7 @@
       <span>⚡ FB Group Lead Flow</span>
       <span id="dbBadge" class="badge">DB</span>
       <span id="phoneFilterBadge" class="badge green">📞 Numbers Only</span>
+      <span id="ageFilterBadge" class="badge green">⏱ Last 24h</span>
       <span id="workerBadge" class="badge green">Idle</span>
     </div>
     <div class="actions">
@@ -177,6 +178,13 @@
           </select>
           <button onclick="addGroup()">+ Add Group</button>
         </div>
+        <details style="margin-top:12px;">
+          <summary style="cursor:pointer;color:var(--muted);font-size:13px;">Bulk Add Multiple Group URLs (one per line)</summary>
+          <textarea id="bulkUrlsInput" class="full" rows="5" style="margin-top:8px;" placeholder="https://www.facebook.com/groups/503614587414188&#10;https://www.facebook.com/groups/JoDevelopersGuild"></textarea>
+          <div style="margin-top:8px;">
+            <button onclick="addBulkGroups()">+ Bulk Import Groups</button>
+          </div>
+        </details>
       </div>
       <div id="groupsList"></div>
     </section>
@@ -215,6 +223,9 @@
 
           <label>Poll Interval (minutes, min 2)</label>
           <input id="pollIntervalInput" type="number" min="2" max="180" value="10" class="full" />
+
+          <label>Only Fetch Posts Newer Than (hours — 24 = last 24h, 0 = all)</label>
+          <input id="maxAgeInput" type="number" min="0" max="720" value="24" class="full" />
 
           <label style="display:flex;align-items:center;gap:8px;color:var(--text);cursor:pointer;margin-top:14px;">
             <input id="requirePhoneInput" type="checkbox" checked />
@@ -449,6 +460,17 @@
       loadStats();
     }
 
+    async function addBulkGroups() {
+      const urls = document.getElementById('bulkUrlsInput').value;
+      const source_mode = document.getElementById('groupModeInput').value;
+      if (!urls.trim()) return toast('Paste one or more Facebook group URLs');
+      const res = await api('/api/groups/bulk', { method: 'POST', body: JSON.stringify({ urls, source_mode }) });
+      document.getElementById('bulkUrlsInput').value = '';
+      toast(`Added ${res.addedCount} group(s)!`);
+      loadGroups();
+      loadStats();
+    }
+
     async function changeGroupMode(id, source_mode) {
       await api(`/api/groups/${id}`, { method: 'PATCH', body: JSON.stringify({ source_mode }) });
       toast(`Group mode updated to ${source_mode}`);
@@ -498,10 +520,13 @@
       document.getElementById('apifyWebhookHint').textContent = `${window.location.origin}/api/ingest/apify`;
       document.getElementById('extensionEndpointHint').textContent = window.location.origin;
       document.getElementById('pollIntervalInput').value = s.pollIntervalMinutes;
+      document.getElementById('maxAgeInput').value = s.maxPostAgeHours ?? 24;
       document.getElementById('requirePhoneInput').checked = s.requirePhoneNumber !== false;
       const pfBadge = document.getElementById('phoneFilterBadge');
       pfBadge.textContent = s.requirePhoneNumber !== false ? '📞 Numbers Only' : 'All Posts';
       pfBadge.className = 'badge ' + (s.requirePhoneNumber !== false ? 'green' : 'amber');
+      const ageBadge = document.getElementById('ageFilterBadge');
+      ageBadge.textContent = s.maxPostAgeHours > 0 ? `⏱ Last ${s.maxPostAgeHours}h` : 'All Ages';
       document.getElementById('tgChatInput').value = s.telegramChatId || '';
       document.getElementById('webhookInput').value = s.webhookUrl || '';
     }
@@ -510,6 +535,7 @@
       try {
         const payload = {
           poll_interval_minutes: Number(document.getElementById('pollIntervalInput').value),
+          max_post_age_hours: Number(document.getElementById('maxAgeInput').value),
           require_phone_number: document.getElementById('requirePhoneInput').checked,
           apify_actor_id: document.getElementById('apifyActorInput').value,
           telegram_chat_id: document.getElementById('tgChatInput').value,

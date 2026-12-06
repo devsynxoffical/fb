@@ -18,7 +18,7 @@ import {
   updateLeadStatus,
 } from './db.js';
 import { classifyPost, extractPhoneNumbers } from './classifier.js';
-import { computePostHash, ingestPosts, isPhoneNumberRequired } from './ingest.js';
+import { computePostHash, getMaxPostAgeHours, ingestPosts, isPhoneNumberRequired } from './ingest.js';
 import { handleApifyWebhook } from './apify.js';
 import { parseCookiesInput } from './fetcher.js';
 import { sendTestNotification } from './notifier.js';
@@ -114,6 +114,7 @@ export function createApp() {
         newLeads: result.newLeads,
         duplicates: result.duplicates,
         skippedNoNumber: result.skippedNoNumber,
+        skippedTooOld: result.skippedTooOld,
       });
     } catch (err) {
       next(err);
@@ -131,6 +132,7 @@ export function createApp() {
         newLeads: result.newLeads,
         duplicates: result.duplicates,
         skippedNoNumber: result.skippedNoNumber,
+        skippedTooOld: result.skippedTooOld,
       });
     } catch (err) {
       next(err);
@@ -250,6 +252,37 @@ export function createApp() {
     }
   });
 
+  app.post('/api/groups/bulk', async (req, res, next) => {
+    try {
+      const { urls, source_mode = 'playwright' } = req.body || {};
+      const list = Array.isArray(urls)
+        ? urls
+        : String(urls || '')
+            .split(/[\n,\s]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+      if (!list.length) {
+        return res.status(400).json({ error: 'Provide at least one group URL' });
+      }
+
+      const added = [];
+      const errors = [];
+      for (const rawUrl of list) {
+        try {
+          const group = await addGroup({ url: rawUrl, source_mode });
+          added.push(group);
+        } catch (err) {
+          errors.push({ url: rawUrl, error: err.message });
+        }
+      }
+
+      res.status(201).json({ ok: true, addedCount: added.length, added, errors });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.patch('/api/groups/:id', async (req, res, next) => {
     try {
       const group = await updateGroup(req.params.id, {
@@ -304,12 +337,16 @@ export function createApp() {
         cookiesCount = 0;
       }
 
-      const requirePhoneNumber = await isPhoneNumberRequired();
+      const [requirePhoneNumber, maxPostAgeHours] = await Promise.all([
+        isPhoneNumberRequired(),
+        getMaxPostAgeHours(),
+      ]);
       res.json({
         hasCookies: cookiesCount > 0,
         cookiesCount,
         pollIntervalMinutes: Number(dbSettings.poll_interval_minutes) || config.pollIntervalMinutes,
         requirePhoneNumber,
+        maxPostAgeHours,
         hasGeminiKey: Boolean(dbSettings.gemini_api_key || config.geminiApiKey),
         hasOpenaiKey: Boolean(dbSettings.openai_api_key || config.openaiApiKey),
         hasApifyToken: Boolean(dbSettings.apify_api_token || config.apifyApiToken),
@@ -347,6 +384,11 @@ export function createApp() {
 
       if (body.require_phone_number !== undefined) {
         await setSetting('require_phone_number', body.require_phone_number ? 'true' : 'false');
+      }
+
+      if (body.max_post_age_hours !== undefined) {
+        const hrs = Math.max(0, Math.min(720, Number(body.max_post_age_hours) || 0));
+        await setSetting('max_post_age_hours', String(hrs));
       }
 
       const optionalKeys = [

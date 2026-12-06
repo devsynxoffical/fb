@@ -11,6 +11,7 @@ process.env.DATABASE_URL = '';
 process.env.WORKER_ENABLED = 'false';
 
 const { classifyWithRules, extractPhoneNumbers } = await import('../src/classifier.js');
+const { parsePostAgeHours } = await import('../src/ingest.js');
 const { parseCookiesInput, computePostHash } = await import('../src/fetcher.js');
 const { initDb, closeDb, addGroup, listGroups, insertLead, listLeads, getStats } = await import('../src/db.js');
 const { createApp } = await import('../src/server.js');
@@ -49,6 +50,20 @@ test('phone extractor handles Arabic-Indic digits, wa.me, and ignores dates', ()
   assert.deepEqual(extractPhoneNumbers('DM on https://wa.me/923001234567 asap'), ['https://wa.me/923001234567']);
   assert.deepEqual(extractPhoneNumbers('Need a website by 2026-12-06, budget $500'), []);
   assert.deepEqual(extractPhoneNumbers('Call +92 300 1234567 for details'), ['+92 300 1234567']);
+});
+
+test('24-hour post age parser handles EN, AR, FR, and ISO timestamps', () => {
+  const now = Date.parse('2026-12-06T18:00:00Z');
+  assert.equal(parsePostAgeHours('Just now', now), 0);
+  assert.equal(parsePostAgeHours('23h', now), 23);
+  assert.equal(parsePostAgeHours('17 hours ago', now), 17);
+  assert.equal(parsePostAgeHours('2d', now), 48);
+  assert.equal(parsePostAgeHours('١٧ س', now), 17);
+  assert.equal(parsePostAgeHours('3 أيام', now), 72);
+  assert.equal(parsePostAgeHours('5 h', now), 5);
+  assert.equal(parsePostAgeHours('2 j', now), 48);
+  assert.equal(Math.round(parsePostAgeHours('2026-12-06T12:00:00Z', now)), 6);
+  assert.equal(Math.round(parsePostAgeHours('2026-12-04T12:00:00Z', now)), 54);
 });
 
 test('cookie parser handles JSON and base64 formats', () => {
@@ -163,6 +178,12 @@ test('database and Express API end-to-end flow', async () => {
             post_url: 'https://www.facebook.com/groups/webflowdesigners/posts/998',
           },
           {
+            author_name: 'Old Post Buyer',
+            post_text: 'Need a website built asap, call +1 555-999-8888!',
+            post_url: 'https://www.facebook.com/groups/webflowdesigners/posts/997',
+            raw_timestamp: '3d',
+          },
+          {
             author_name: 'Spam Bot',
             post_text: 'I am a web developer available for hire, DM me for website! WhatsApp 03001234567',
             post_url: 'https://www.facebook.com/groups/webflowdesigners/posts/1000',
@@ -174,8 +195,25 @@ test('database and Express API end-to-end flow', async () => {
     const extData = await extRes.json();
     assert.equal(extData.source, 'extension');
     assert.equal(extData.skippedNoNumber, 1);
+    assert.equal(extData.skippedTooOld, 1);
     assert.equal(extData.postsScanned, 2);
     assert.equal(extData.newLeads, 1);
+
+    // Bulk group import endpoint
+    const bulkRes = await fetch(`${baseUrl}/api/groups/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        urls: [
+          'https://www.facebook.com/groups/software.dev.ph',
+          'https://www.facebook.com/groups/JoDevelopersGuild',
+        ],
+        source_mode: 'playwright',
+      }),
+    });
+    assert.equal(bulkRes.status, 201);
+    const bulkData = await bulkRes.json();
+    assert.equal(bulkData.addedCount, 2);
 
     // Approach 3: Apify Webhook ingest endpoint
     const apifyRes = await fetch(`${baseUrl}/api/ingest/apify`, {

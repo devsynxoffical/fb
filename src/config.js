@@ -14,6 +14,7 @@ export const config = {
   maxPostsPerGroup: Math.max(5, Number(process.env.MAX_POSTS_PER_GROUP || 15)),
   minIntentScore: Number(process.env.MIN_INTENT_SCORE || 45),
   requirePhoneNumber: (process.env.REQUIRE_PHONE_NUMBER || 'true').toLowerCase() !== 'false',
+  maxPostAgeHours: Number(process.env.MAX_POST_AGE_HOURS || 24),
   headless: (process.env.HEADLESS || 'true').toLowerCase() !== 'false',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
