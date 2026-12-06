@@ -20,7 +20,7 @@ import {
 import { classifyPost, extractPhoneNumbers } from './classifier.js';
 import { computePostHash, getMaxPostAgeHours, ingestPosts, isPhoneNumberRequired } from './ingest.js';
 import { handleApifyWebhook } from './apify.js';
-import { parseCookiesInput } from './fetcher.js';
+import { debugSingleGroup, parseCookiesInput } from './fetcher.js';
 import { sendTestNotification } from './notifier.js';
 import { getWorkerState, startScheduler, triggerScan } from './scheduler.js';
 
@@ -339,6 +339,16 @@ export function createApp() {
   });
 
   // --- Worker & Runs ---
+  app.post('/api/debug/check-one', async (req, res, next) => {
+    try {
+      const url = req.body?.url || 'https://www.facebook.com/groups/503614587414188';
+      const info = await debugSingleGroup(url);
+      res.json(info);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.get('/api/runs', async (_req, res, next) => {
     try {
       const runs = await listRuns(20);

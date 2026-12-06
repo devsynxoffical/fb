@@ -186,6 +186,50 @@ async function extractPostsFromPage(page, groupUrl, maxPosts) {
   );
 }
 
+export async function debugSingleGroup(groupUrl) {
+  const rawCookies = (await getSetting('fb_cookies_json')) || config.fbCookiesJson;
+  const cookies = parseCookiesInput(rawCookies);
+  if (!cookies.length) {
+    throw new AuthRequiredError('No Facebook cookies configured.');
+  }
+
+  let browser = null;
+  try {
+    browser = await chromium.launch({
+      headless: config.headless,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    });
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 900 },
+      locale: 'en-US',
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+    });
+    await context.addCookies(cookies);
+    const page = await context.newPage();
+
+    const targetUrl = groupUrl.includes('?') ? groupUrl : `${groupUrl}?sorting_setting=CHRONOLOGICAL`;
+    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.waitForSelector('[role="feed"], [role="article"], input[name="email"]', { timeout: 15000 }).catch(() => {});
+    await sleep(3000);
+
+    const domInfo = await page.evaluate(() => ({
+      title: document.title,
+      finalUrl: window.location.href,
+      feedCount: document.querySelectorAll('[role="feed"]').length,
+      feedChildrenCount: document.querySelectorAll('[role="feed"] > div').length,
+      articleCount: document.querySelectorAll('[role="article"]').length,
+      dirAutoCount: document.querySelectorAll('div[dir="auto"]').length,
+      bodySnippet: (document.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500),
+    }));
+
+    const extracted = await extractPostsFromPage(page, groupUrl, 5);
+    return { domInfo, extractedCount: extracted.length, sampleExtracted: extracted.slice(0, 2) };
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
 export async function runFetchCycle({ onProgress } = {}) {
   const groups = await getEnabledGroups();
   if (!groups.length) {
