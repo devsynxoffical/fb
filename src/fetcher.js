@@ -186,6 +186,33 @@ async function extractPostsFromPage(page, groupUrl, maxPosts) {
   );
 }
 
+async function waitForFeedHydration(page) {
+  // First wait for the feed shell or login form
+  await page.waitForSelector('[role="feed"], [role="article"], input[name="email"]', { timeout: 15000 }).catch(() => {});
+
+  // Trigger intersection observer so Facebook hydrates the feed beyond loading skeletons
+  await page.mouse.wheel(0, 500).catch(() => {});
+
+  // Wait until real post links or story messages appear inside the feed (not just "Facebook" loading skeletons)
+  await page
+    .waitForFunction(
+      () => {
+        const feed = document.querySelector('[role="feed"]');
+        if (!feed) return false;
+        const hasPostLinks =
+          feed.querySelectorAll('a[href*="/posts/"], a[href*="/permalink/"], a[href*="story_fbid="]').length > 0;
+        const hasMessages =
+          feed.querySelectorAll(
+            '[data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"]'
+          ).length > 0;
+        const dirAuto = feed.querySelectorAll('div[dir="auto"]').length;
+        return hasPostLinks || hasMessages || dirAuto >= 8;
+      },
+      { timeout: 20000 }
+    )
+    .catch(() => {});
+}
+
 export async function debugSingleGroup(groupUrl) {
   const rawCookies = (await getSetting('fb_cookies_json')) || config.fbCookiesJson;
   const cookies = parseCookiesInput(rawCookies);
@@ -210,8 +237,9 @@ export async function debugSingleGroup(groupUrl) {
 
     const targetUrl = groupUrl.includes('?') ? groupUrl : `${groupUrl}?sorting_setting=CHRONOLOGICAL`;
     await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await page.waitForSelector('[role="feed"], [role="article"], input[name="email"]', { timeout: 15000 }).catch(() => {});
-    await sleep(3000);
+    await waitForFeedHydration(page);
+    await page.mouse.wheel(0, 1200);
+    await sleep(2500);
 
     const domInfo = await page.evaluate(() => ({
       title: document.title,
@@ -223,8 +251,8 @@ export async function debugSingleGroup(groupUrl) {
       bodySnippet: (document.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500),
     }));
 
-    const extracted = await extractPostsFromPage(page, groupUrl, 5);
-    return { domInfo, extractedCount: extracted.length, sampleExtracted: extracted.slice(0, 2) };
+    const extracted = await extractPostsFromPage(page, groupUrl, 10);
+    return { domInfo, extractedCount: extracted.length, sampleExtracted: extracted.slice(0, 3) };
   } finally {
     if (browser) await browser.close().catch(() => {});
   }
@@ -305,8 +333,8 @@ export async function runFetchCycle({ onProgress } = {}) {
 
         onProgress?.(`[Playwright] Checking group: ${group.name}`);
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
-        await page.waitForSelector('[role="feed"], [role="article"], input[name="email"]', { timeout: 15000 }).catch(() => {});
-        await sleep(randomBetween(2500, 4000));
+        await waitForFeedHydration(page);
+        await sleep(randomBetween(1500, 2500));
 
         const authIssue = await detectAuthGate(page);
         if (authIssue) {
@@ -314,10 +342,10 @@ export async function runFetchCycle({ onProgress } = {}) {
           throw new AuthRequiredError(authIssue);
         }
 
-        // Gentle scroll to load latest posts
-        for (let s = 0; s < 3; s += 1) {
-          await page.mouse.wheel(0, 1200);
-          await sleep(randomBetween(1800, 3000));
+        // Scroll to load recent posts (previous 24h)
+        for (let s = 0; s < 5; s += 1) {
+          await page.mouse.wheel(0, 1400);
+          await sleep(randomBetween(1800, 2800));
         }
 
         const posts = await extractPostsFromPage(page, group.url, config.maxPostsPerGroup);
