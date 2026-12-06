@@ -236,20 +236,28 @@ export async function debugSingleGroup(groupUrl) {
     const page = await context.newPage();
 
     const targetUrl = groupUrl.includes('?') ? groupUrl : `${groupUrl}?sorting_setting=CHRONOLOGICAL`;
-    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await waitForFeedHydration(page);
-    await page.mouse.wheel(0, 1200);
-    await sleep(2500);
+    await page.goto(targetUrl, { waitUntil: 'load', timeout: 45000 }).catch(() => {});
+    await sleep(6000);
+    await page.mouse.wheel(0, 1500);
+    await sleep(4000);
+    await page.mouse.wheel(0, 1500);
+    await sleep(3000);
 
-    const domInfo = await page.evaluate(() => ({
-      title: document.title,
-      finalUrl: window.location.href,
-      feedCount: document.querySelectorAll('[role="feed"]').length,
-      feedChildrenCount: document.querySelectorAll('[role="feed"] > div').length,
-      articleCount: document.querySelectorAll('[role="article"]').length,
-      dirAutoCount: document.querySelectorAll('div[dir="auto"]').length,
-      bodySnippet: (document.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 500),
-    }));
+    const domInfo = await page.evaluate(() => {
+      const articles = Array.from(document.querySelectorAll('[role="article"]'));
+      const feedChildren = Array.from(document.querySelectorAll('[role="feed"] > div'));
+      return {
+        title: document.title,
+        finalUrl: window.location.href,
+        feedCount: document.querySelectorAll('[role="feed"]').length,
+        feedChildrenCount: feedChildren.length,
+        articleCount: articles.length,
+        dirAutoCount: document.querySelectorAll('div[dir="auto"]').length,
+        spanDirAutoCount: document.querySelectorAll('span[dir="auto"]').length,
+        sampleArticles: articles.slice(0, 3).map((a) => (a.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 260)),
+        sampleFeedChildren: feedChildren.slice(0, 4).map((c) => (c.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 260)),
+      };
+    });
 
     const extracted = await extractPostsFromPage(page, groupUrl, 10);
     return { domInfo, extractedCount: extracted.length, sampleExtracted: extracted.slice(0, 3) };
