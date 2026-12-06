@@ -351,13 +351,16 @@ export async function insertLead(lead) {
   return normalizeLead(rows[0]);
 }
 
-export async function listLeads({ status, onlyBuyers = true, search = '', limit = 100 } = {}) {
+export async function listLeads({ status, onlyBuyers = true, hasPhone = false, search = '', limit = 100 } = {}) {
   const clauses = [];
   const params = [];
 
   if (onlyBuyers) {
     params.push(true);
     clauses.push(`is_buyer = $${params.length}`);
+  }
+  if (hasPhone) {
+    clauses.push(`(phone_number IS NOT NULL AND TRIM(phone_number) <> '')`);
   }
   if (status && status !== 'all') {
     params.push(status);

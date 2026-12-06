@@ -160,6 +160,10 @@
           <input id="onlyBuyersToggle" type="checkbox" checked onchange="loadLeads()" />
           Only Buyer Leads
         </label>
+        <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+          <input id="hasPhoneToggle" type="checkbox" onchange="loadLeads()" />
+          📞 Has Phone Only
+        </label>
         <select id="viewModeSelect" onchange="loadLeads()">
           <option value="table" selected>Table View (Number | Post | Link)</option>
           <option value="cards">Detailed Cards</option>
@@ -367,9 +371,10 @@
     async function loadLeads() {
       const status = document.getElementById('statusFilter').value;
       const onlyBuyers = document.getElementById('onlyBuyersToggle').checked;
+      const hasPhone = document.getElementById('hasPhoneToggle').checked;
       const search = document.getElementById('searchInput').value;
       const viewMode = document.getElementById('viewModeSelect').value;
-      const qs = `status=${encodeURIComponent(status)}&onlyBuyers=${onlyBuyers}&search=${encodeURIComponent(search)}`;
+      const qs = `status=${encodeURIComponent(status)}&onlyBuyers=${onlyBuyers}&hasPhone=${hasPhone}&search=${encodeURIComponent(search)}`;
       document.getElementById('exportCsvBtn').href = `/api/leads/export.csv?${qs}`;
 
       const { leads } = await api(`/api/leads?${qs}`);

@@ -155,10 +155,11 @@ export function createApp() {
   // --- Leads ---
   app.get('/api/leads', async (req, res, next) => {
     try {
-      const { status = 'all', onlyBuyers = 'true', search = '', limit = '100' } = req.query;
+      const { status = 'all', onlyBuyers = 'true', hasPhone = 'false', search = '', limit = '100' } = req.query;
       const leads = await listLeads({
         status: String(status),
         onlyBuyers: String(onlyBuyers) !== 'false',
+        hasPhone: String(hasPhone) === 'true',
         search: String(search),
         limit: Number(limit) || 100,
       });
@@ -170,10 +171,11 @@ export function createApp() {
 
   app.get('/api/leads/export.csv', async (req, res, next) => {
     try {
-      const { status = 'all', onlyBuyers = 'true', search = '' } = req.query;
+      const { status = 'all', onlyBuyers = 'true', hasPhone = 'false', search = '' } = req.query;
       const leads = await listLeads({
         status: String(status),
         onlyBuyers: String(onlyBuyers) !== 'false',
+        hasPhone: String(hasPhone) === 'true',
         search: String(search),
         limit: 500,
       });
