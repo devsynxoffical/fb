@@ -2,8 +2,14 @@
   const sentFingerprints = new Set();
   let debounceTimer = null;
 
-  function getGroupMeta() {
-    const cleanUrl = window.location.href.split('?')[0].replace(/\/+$/, '');
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function getGroupMeta(overrideName, overrideUrl) {
+    const cleanUrl = overrideUrl || window.location.href.split('?')[0].replace(/\/+$/, '');
+    if (overrideName) return { groupUrl: cleanUrl, groupName: overrideName };
+
     const heading =
       document.querySelector('h1 a, h1 span, [role="main"] h1') ||
       document.querySelector('title');
@@ -15,23 +21,56 @@
     return { groupUrl: cleanUrl, groupName };
   }
 
-  function extractVisiblePosts() {
-    const { groupUrl, groupName } = getGroupMeta();
-    const articles = Array.from(document.querySelectorAll('[role="feed"] [role="article"], [role="article"]'));
+  function expandSeeMoreButtons() {
+    const buttons = document.querySelectorAll('[role="feed"] div[role="button"]');
+    let clicked = 0;
+    for (const btn of buttons) {
+      if (clicked >= 12) break;
+      const t = (btn.innerText || '').trim();
+      if (/^(See more|عرض المزيد|Voir plus)$/i.test(t)) {
+        btn.click();
+        clicked += 1;
+      }
+    }
+  }
+
+  function extractVisiblePosts(overrideName, overrideUrl) {
+    const { groupUrl, groupName } = getGroupMeta(overrideName, overrideUrl);
+
+    let candidates = Array.from(document.querySelectorAll('[role="feed"] [role="article"], [role="article"]'))
+      .filter((el) => !(el.parentElement && el.parentElement.closest('[role="article"]')));
+
+    if (candidates.length < 2) {
+      const feedChildren = Array.from(document.querySelectorAll('[role="feed"] > div')).filter(
+        (el) => (el.innerText || '').trim().length > 20
+      );
+      if (feedChildren.length > candidates.length) {
+        candidates = feedChildren;
+      }
+    }
+
     const posts = [];
 
-    for (const article of articles) {
-      // Skip comment articles nested inside a post article
-      if (article.parentElement && article.parentElement.closest('[role="article"]')) {
+    for (const article of candidates) {
+      if (article.querySelector('[aria-label*="Create a public post"], [aria-label*="Write something"]')) {
         continue;
       }
 
       const textBlocks = Array.from(
-        article.querySelectorAll('[data-ad-preview="message"], [data-ad-comet-preview="message"], div[dir="auto"]')
+        article.querySelectorAll(
+          '[data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"], div[dir="auto"], span[dir="auto"]'
+        )
       )
-        .filter((el) => !el.closest('form') && !el.closest('[aria-label*="Comment"]'))
+        .filter(
+          (el) =>
+            !el.closest('form') &&
+            !el.closest('[aria-label*="Comment"]') &&
+            !el.closest('[aria-label*="Write a comment"]') &&
+            !el.closest('h2') &&
+            !el.closest('h3')
+        )
         .map((el) => (el.innerText || '').trim())
-        .filter((t) => t.length >= 6);
+        .filter((t) => t.length >= 6 && !/^(Like|Comment|Share|Send|Reply|Write a comment|View more comments)$/i.test(t));
 
       const uniqueBlocks = [];
       for (const block of textBlocks) {
@@ -74,11 +113,18 @@
     return { groupUrl, groupName, posts };
   }
 
-  async function scanAndSend(forceAll = false) {
+  async function scanAndSend({ forceAll = false, overrideName, overrideUrl } = {}) {
     if (forceAll) sentFingerprints.clear();
-    const { groupUrl, groupName, posts } = extractVisiblePosts();
+    expandSeeMoreButtons();
+    await sleep(400);
+
+    const { groupUrl, groupName, posts } = extractVisiblePosts(overrideName, overrideUrl);
     if (!posts.length) {
-      return { ok: true, data: { postsScanned: 0, newLeads: 0, duplicates: 0, message: 'No new visible posts' } };
+      return {
+        ok: true,
+        rawCount: 0,
+        data: { postsScanned: 0, newLeads: 0, duplicates: 0, skippedNoNumber: 0, skippedTooOld: 0 },
+      };
     }
 
     const cleanPosts = posts.map(({ fp, ...rest }) => rest);
@@ -94,34 +140,52 @@
     if (response?.ok) {
       for (const p of posts) sentFingerprints.add(p.fp);
     }
-    return response;
+    return { ...response, rawCount: posts.length };
   }
 
-  // Listen for manual scan requests from popup
+  async function autoScrollAndScan(overrideName, overrideUrl) {
+    // Wait up to 8s for feed to hydrate, then scroll 4 times to load previous 24h posts
+    for (let w = 0; w < 8; w += 1) {
+      if (document.querySelectorAll('[role="feed"] div[dir="auto"]').length >= 6) break;
+      await sleep(1000);
+    }
+    for (let s = 0; s < 4; s += 1) {
+      window.scrollBy(0, 1400);
+      await sleep(1800);
+    }
+    return scanAndSend({ forceAll: true, overrideName, overrideUrl });
+  }
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === 'SCAN_CURRENT_PAGE') {
-      scanAndSend(true)
+      scanAndSend({ forceAll: true })
+        .then((res) => sendResponse(res))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+    }
+
+    if (message?.type === 'AUTO_SCAN_GROUP') {
+      autoScrollAndScan(message.groupName, message.groupUrl)
         .then((res) => sendResponse(res))
         .catch((err) => sendResponse({ ok: false, error: err.message }));
       return true;
     }
   });
 
-  // Optional auto-capture while scrolling Facebook Groups
+  // Passive auto-capture while manually browsing Facebook Groups
   async function initAutoCapture() {
-    const { autoCapture } = await chrome.storage.sync.get({ autoCapture: false });
+    const { autoCapture } = await chrome.storage.sync.get({ autoCapture: true });
     if (!autoCapture) return;
 
     const observer = new MutationObserver(() => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        scanAndSend(false).catch(() => {});
+        scanAndSend({ forceAll: false }).catch(() => {});
       }, 3500);
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
-    // Initial pass after page settles
-    setTimeout(() => scanAndSend(false).catch(() => {}), 4000);
+    setTimeout(() => scanAndSend({ forceAll: false }).catch(() => {}), 4000);
   }
 
   initAutoCapture();

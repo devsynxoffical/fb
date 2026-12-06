@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>FB Lead Flow Collector</title>
+  <title>FB Lead Flow Auto-Pilot</title>
   <style>
     body {
-      width: 320px;
+      width: 340px;
       margin: 0;
       padding: 14px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -13,44 +13,67 @@
       color: #eef2ff;
       font-size: 13px;
     }
-    h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 6px; }
-    label { display: block; color: #94a3b8; margin: 10px 0 4px; font-size: 12px; }
-    input[type="text"], input[type="url"], input[type="password"] {
+    h2 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+    a { color: #93c5fd; text-decoration: none; font-size: 12px; }
+    label { display: block; color: #94a3b8; margin: 9px 0 4px; font-size: 12px; }
+    input[type="text"], input[type="url"], input[type="password"], input[type="number"] {
       width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 6px;
       background: #131a2e; color: #eef2ff; border: 1px solid #273255; font-size: 13px;
     }
-    .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
     button {
-      width: 100%; padding: 8px 12px; border: none; border-radius: 7px; cursor: pointer;
-      font-weight: 600; font-size: 13px; margin-top: 10px;
+      flex: 1; padding: 8px 10px; border: none; border-radius: 7px; cursor: pointer;
+      font-weight: 600; font-size: 12px;
     }
     .primary { background: #3b82f6; color: #fff; }
     .primary:hover { background: #2563eb; }
+    .green { background: #10b981; color: #052e16; }
+    .green:hover { background: #059669; color: #fff; }
+    .danger { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
     .secondary { background: #1b2440; color: #eef2ff; border: 1px solid #273255; }
     .status {
       margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: #131a2e;
-      border: 1px solid #273255; font-size: 12px; color: #cbd5e1;
+      border: 1px solid #273255; font-size: 12px; color: #cbd5e1; line-height: 1.4;
     }
   </style>
 </head>
 <body>
-  <h2>⚡ FB Group Lead Flow</h2>
+  <h2>
+    <span>⚡ FB Lead Flow</span>
+    <a id="openDashLink" href="https://fb-production-daa6a63b.up.railway.app" target="_blank">Dashboard ↗</a>
+  </h2>
 
-  <label>Railway / Local Server URL</label>
-  <input id="apiUrl" type="url" placeholder="https://your-app.up.railway.app" />
+  <label>Railway Server URL</label>
+  <input id="apiUrl" type="url" placeholder="https://fb-production-daa6a63b.up.railway.app" />
 
-  <label>Ingest API Key (optional)</label>
-  <input id="apiKey" type="password" placeholder="Matches INGEST_API_KEY or DASHBOARD_PASSWORD" />
+  <label>Ingest API Key / Password (optional)</label>
+  <input id="apiKey" type="password" placeholder="Leave blank if no password set" />
+
+  <label>Auto-Pilot Interval (minutes)</label>
+  <input id="intervalMins" type="number" min="5" max="180" value="30" />
 
   <div class="row">
-    <input id="autoCapture" type="checkbox" />
-    <label for="autoCapture" style="margin:0;color:#eef2ff;cursor:pointer;">Auto-capture posts while browsing FB groups</label>
+    <input id="autoPilotEnabled" type="checkbox" checked />
+    <label for="autoPilotEnabled" style="margin:0;color:#eef2ff;cursor:pointer;">Auto-Pilot: scan all Railway groups on schedule</label>
   </div>
 
-  <button id="saveBtn" class="secondary">Save Settings</button>
-  <button id="scanBtn" class="primary">▶ Scan Open FB Group Now</button>
+  <div class="row">
+    <input id="autoCapture" type="checkbox" checked />
+    <label for="autoCapture" style="margin:0;color:#eef2ff;cursor:pointer;">Auto-capture while browsing any FB group</label>
+  </div>
 
-  <div id="statusBox" class="status">Ready. Open any Facebook group page and click Scan.</div>
+  <div class="btn-row">
+    <button id="saveBtn" class="secondary">Save Settings</button>
+    <button id="scanBtn" class="primary">Scan Open Tab</button>
+  </div>
+
+  <div class="btn-row">
+    <button id="autoPilotBtn" class="green">▶ Run Auto-Pilot (All 22 Groups)</button>
+    <button id="stopBtn" class="danger" style="flex:0 0 70px;display:none;">⏹ Stop</button>
+  </div>
+
+  <div id="statusBox" class="status">Ready. Click "Run Auto-Pilot" to scan all your Railway groups automatically in a background tab.</div>
 
   <script src="popup.js"></script>
 </body>
