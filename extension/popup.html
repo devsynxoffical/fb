@@ -50,8 +50,16 @@
   <label>Ingest API Key / Password (optional)</label>
   <input id="apiKey" type="password" placeholder="Leave blank if no password set" />
 
-  <label>Auto-Pilot Interval (minutes)</label>
-  <input id="intervalMins" type="number" min="5" max="180" value="30" />
+  <div class="btn-row" style="margin-top:6px;">
+    <div style="flex:1;">
+      <label style="margin-top:4px;">Auto-Pilot Interval (min)</label>
+      <input id="intervalMins" type="number" min="5" max="180" value="30" />
+    </div>
+    <div style="flex:1;">
+      <label style="margin-top:4px;">Parallel Tabs (1–6)</label>
+      <input id="parallelTabs" type="number" min="1" max="6" value="4" />
+    </div>
+  </div>
 
   <div class="row">
     <input id="autoPilotEnabled" type="checkbox" checked />

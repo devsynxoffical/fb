@@ -3,6 +3,7 @@ const DEFAULT_API_URL = 'https://fb-production-daa6a63b.up.railway.app';
 const apiUrlEl = document.getElementById('apiUrl');
 const apiKeyEl = document.getElementById('apiKey');
 const intervalEl = document.getElementById('intervalMins');
+const parallelTabsEl = document.getElementById('parallelTabs');
 const autoPilotEl = document.getElementById('autoPilotEnabled');
 const autoCaptureEl = document.getElementById('autoCapture');
 const statusBox = document.getElementById('statusBox');
@@ -17,11 +18,13 @@ async function loadState() {
     autoCapture: true,
     autoPilotEnabled: true,
     autoPilotIntervalMinutes: 30,
+    parallelTabs: 4,
   });
 
   apiUrlEl.value = settings.apiUrl || DEFAULT_API_URL;
   apiKeyEl.value = settings.apiKey || '';
   intervalEl.value = settings.autoPilotIntervalMinutes || 30;
+  parallelTabsEl.value = settings.parallelTabs || 4;
   autoPilotEl.checked = settings.autoPilotEnabled !== false;
   autoCaptureEl.checked = settings.autoCapture !== false;
   openDashLink.href = apiUrlEl.value;
@@ -55,6 +58,7 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
     apiUrl: url,
     apiKey: apiKeyEl.value.trim(),
     autoPilotIntervalMinutes: Math.max(5, Number(intervalEl.value) || 30),
+    parallelTabs: Math.max(1, Math.min(6, Number(parallelTabsEl.value) || 4)),
     autoPilotEnabled: autoPilotEl.checked,
     autoCapture: autoCaptureEl.checked,
   });
