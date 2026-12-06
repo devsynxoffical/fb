@@ -168,6 +168,38 @@ export function createApp() {
     }
   });
 
+  app.get('/api/leads/export.csv', async (req, res, next) => {
+    try {
+      const { status = 'all', onlyBuyers = 'true', search = '' } = req.query;
+      const leads = await listLeads({
+        status: String(status),
+        onlyBuyers: String(onlyBuyers) !== 'false',
+        search: String(search),
+        limit: 500,
+      });
+
+      const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const header = ['Phone Number', 'Post', 'Post Link', 'Author', 'Group', 'Category', 'Score', 'Status', 'Created At'];
+      const rows = leads.map((l) => [
+        l.phone_number || l.contact_info || '',
+        l.post_text || '',
+        l.post_url || '',
+        l.author_name || '',
+        l.group_name || '',
+        l.category || '',
+        l.intent_score ?? '',
+        l.status || '',
+        l.created_at || '',
+      ].map(csvEscape).join(','));
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="fb-leads.csv"');
+      res.send([header.join(','), ...rows].join('\n'));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.patch('/api/leads/:id/status', async (req, res, next) => {
     try {
       const updated = await updateLeadStatus(req.params.id, req.body?.status);
@@ -209,6 +241,7 @@ export function createApp() {
             intent_score: result.intent_score,
             category: result.category,
             summary: result.summary,
+            phone_number: phoneNumbers.join(', ') || null,
             contact_info: result.contact_info || phoneNumbers.join(', ') || null,
             suggested_reply: result.suggested_reply,
             status: result.is_buyer ? 'new' : 'ignored',

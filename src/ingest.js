@@ -175,7 +175,8 @@ export async function ingestPosts({ posts = [], group = {}, source = 'playwright
 
     postsScanned += 1;
     const classification = await classifyPost(postText);
-    const contactInfo = classification.contact_info || phoneNumbers.join(', ') || null;
+    const phoneNumberStr = phoneNumbers.join(', ') || null;
+    const contactInfo = classification.contact_info || phoneNumberStr || null;
 
     const saved = await insertLead({
       post_hash: postHash,
@@ -190,6 +191,7 @@ export async function ingestPosts({ posts = [], group = {}, source = 'playwright
       intent_score: classification.intent_score,
       category: classification.category,
       summary: classification.summary,
+      phone_number: phoneNumberStr,
       contact_info: contactInfo,
       suggested_reply: classification.suggested_reply,
       status: classification.is_buyer ? 'new' : 'ignored',

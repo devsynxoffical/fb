@@ -241,12 +241,23 @@ test('database and Express API end-to-end flow', async () => {
     assert.equal(apifyData.postsScanned, 1);
     assert.equal(apifyData.newLeads, 1);
 
-    // Verify leads from all sources exist in DB
+    // Verify leads from all sources exist in DB with separate phone_number, post_text, post_url
     const allBuyerLeads = await listLeads({ onlyBuyers: true });
     const sources = new Set(allBuyerLeads.map((l) => l.source));
     assert.ok(sources.has('playwright'));
     assert.ok(sources.has('extension'));
     assert.ok(sources.has('apify'));
+    const apifyLead = allBuyerLeads.find((l) => l.source === 'apify');
+    assert.equal(apifyLead.phone_number, '0781802013');
+    assert.equal(apifyLead.post_url, 'https://www.facebook.com/groups/mobiledev/posts/777');
+
+    // Verify CSV export has separate Phone Number, Post, Post Link columns
+    const csvRes = await fetch(`${baseUrl}/api/leads/export.csv?onlyBuyers=true`);
+    assert.equal(csvRes.status, 200);
+    const csvText = await csvRes.text();
+    assert.ok(csvText.startsWith('Phone Number,Post,Post Link,'));
+    assert.ok(csvText.includes('0781802013'));
+    assert.ok(csvText.includes('https://www.facebook.com/groups/mobiledev/posts/777'));
   } finally {
     server.close();
     await closeDb();

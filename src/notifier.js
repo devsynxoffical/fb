@@ -20,17 +20,16 @@ export async function notifyNewLead(lead) {
   const tasks = [];
 
   if (telegramBotToken && telegramChatId) {
+    const phone = lead.phone_number || lead.contact_info || 'N/A';
     const lines = [
       `🔥 *New FB Group Lead* (Score: ${lead.intent_score}/100)`,
+      `*Phone Number:* \`${escapeMd(phone)}\``,
       `*Group:* ${escapeMd(lead.group_name || 'Unknown')}`,
       `*Author:* ${escapeMd(lead.author_name || 'Unknown')}`,
-      `*Category:* ${escapeMd(lead.category || 'general')} | *Lang:* ${escapeMd(lead.language || 'en')}`,
-      lead.contact_info ? `*Contact:* \`${escapeMd(lead.contact_info)}\`` : null,
       '',
-      `*Summary:* ${escapeMd(lead.summary || '')}`,
+      `*Post:*\n${escapeMd((lead.post_text || '').slice(0, 450))}`,
       '',
-      `*Post:* ${escapeMd((lead.post_text || '').slice(0, 350))}`,
-      lead.post_url ? `\n[Open Facebook Post](${lead.post_url})` : null,
+      lead.post_url ? `*Post Link:* ${lead.post_url}` : null,
     ].filter(Boolean);
 
     tasks.push(sendTelegram(telegramBotToken, telegramChatId, lines.join('\n')));

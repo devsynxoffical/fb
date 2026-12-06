@@ -160,6 +160,11 @@
           <input id="onlyBuyersToggle" type="checkbox" checked onchange="loadLeads()" />
           Only Buyer Leads
         </label>
+        <select id="viewModeSelect" onchange="loadLeads()">
+          <option value="table" selected>Table View (Number | Post | Link)</option>
+          <option value="cards">Detailed Cards</option>
+        </select>
+        <a class="btn secondary" id="exportCsvBtn" href="/api/leads/export.csv?status=new&onlyBuyers=true" target="_blank">⬇ Export CSV</a>
       </div>
       <div id="leadsList"></div>
     </section>
@@ -363,14 +368,67 @@
       const status = document.getElementById('statusFilter').value;
       const onlyBuyers = document.getElementById('onlyBuyersToggle').checked;
       const search = document.getElementById('searchInput').value;
-      const { leads } = await api(`/api/leads?status=${encodeURIComponent(status)}&onlyBuyers=${onlyBuyers}&search=${encodeURIComponent(search)}`);
+      const viewMode = document.getElementById('viewModeSelect').value;
+      const qs = `status=${encodeURIComponent(status)}&onlyBuyers=${onlyBuyers}&search=${encodeURIComponent(search)}`;
+      document.getElementById('exportCsvBtn').href = `/api/leads/export.csv?${qs}`;
+
+      const { leads } = await api(`/api/leads?${qs}`);
       const container = document.getElementById('leadsList');
       if (!leads.length) {
-        container.innerHTML = '<div class="empty">No leads match this filter yet. Add groups and run a scan!</div>';
+        container.innerHTML = '<div class="empty">No leads match this filter yet. Add your FB Cookies in Settings and click Run Scan Now!</div>';
         return;
       }
 
-      container.innerHTML = leads.map((l) => `
+      if (viewMode === 'table') {
+        container.innerHTML = `
+          <div class="card" style="overflow-x:auto;padding:0;">
+            <table>
+              <thead>
+                <tr>
+                  <th style="min-width:150px;">Phone / WhatsApp</th>
+                  <th style="min-width:340px;">Post</th>
+                  <th style="min-width:140px;">Post Link</th>
+                  <th>Group / Author</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${leads.map((l) => {
+                  const phone = l.phone_number || l.contact_info || '—';
+                  return `
+                    <tr>
+                      <td style="vertical-align:top;">
+                        <strong style="color:#6ee7b7;font-size:14px;word-break:break-all;">${esc(phone)}</strong>
+                        ${phone !== '—' ? `<div style="margin-top:6px;"><button class="secondary" style="padding:4px 8px;font-size:11px;" onclick="copyText(${JSON.stringify(phone)})">Copy Number</button></div>` : ''}
+                      </td>
+                      <td style="vertical-align:top;white-space:pre-wrap;font-size:13px;max-width:480px;">${esc(l.post_text)}</td>
+                      <td style="vertical-align:top;">
+                        ${l.post_url ? `<a class="btn" style="padding:5px 10px;font-size:12px;" href="${esc(l.post_url)}" target="_blank" rel="noopener">Open Post ↗</a>` : '—'}
+                      </td>
+                      <td style="vertical-align:top;font-size:12px;color:var(--muted);">
+                        <strong style="color:var(--text);">${esc(l.author_name)}</strong><br/>
+                        ${esc(l.group_name || '')}<br/>
+                        <span class="badge">${esc(l.category)}</span>
+                        <span class="badge">${esc(l.source || 'playwright')}</span>
+                      </td>
+                      <td style="vertical-align:top;">
+                        <select onchange="setLeadStatus(${l.id}, this.value)">
+                          ${['new','contacted','replied','won','ignored'].map((s) => `<option value="${s}" ${l.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                        </select>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = leads.map((l) => {
+        const phone = l.phone_number || l.contact_info || '';
+        return `
         <div class="card">
           <div class="lead-header">
             <div>
@@ -379,7 +437,6 @@
               <span class="badge">${esc(l.category)}</span>
               <span class="badge">${esc(l.language)}</span>
               <span class="badge" style="background:rgba(139,92,246,0.2);color:#c4b5fd;">${esc(l.source || 'playwright')}</span>
-              ${l.contact_info ? `<span class="badge green">📞 ${esc(l.contact_info)}</span>` : ''}
               <div class="lead-meta">
                 <span>Group: <strong>${esc(l.group_name || 'Unknown')}</strong></span>
                 <span>•</span>
@@ -390,11 +447,25 @@
               <select onchange="setLeadStatus(${l.id}, this.value)">
                 ${['new','contacted','replied','won','ignored'].map((s) => `<option value="${s}" ${l.status === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
-              ${l.post_url ? `<a class="btn" href="${esc(l.post_url)}" target="_blank" rel="noopener">Open Post ↗</a>` : ''}
             </div>
           </div>
-          ${l.summary ? `<div class="lead-summary">${esc(l.summary)}</div>` : ''}
-          <div class="lead-text">${esc(l.post_text)}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px;">
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;">
+              <div style="font-size:11px;color:var(--muted);text-transform:uppercase;">Phone / WhatsApp Number</div>
+              <div style="margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <strong style="color:#6ee7b7;font-size:15px;">${esc(phone || 'N/A')}</strong>
+                ${phone ? `<button class="secondary" style="padding:4px 8px;font-size:11px;" onclick="copyText(${JSON.stringify(phone)})">Copy</button>` : ''}
+              </div>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;">
+              <div style="font-size:11px;color:var(--muted);text-transform:uppercase;">Post Link</div>
+              <div style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                ${l.post_url ? `<a href="${esc(l.post_url)}" target="_blank" rel="noopener" style="color:#93c5fd;font-size:13px;">${esc(l.post_url)} ↗</a>` : 'N/A'}
+              </div>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:12px;">Post</div>
+          <div class="lead-text" style="margin-top:4px;">${esc(l.post_text)}</div>
           ${l.suggested_reply ? `
             <div class="reply-box">
               <span><strong>Suggested Reply:</strong> ${esc(l.suggested_reply)}</span>
@@ -402,7 +473,8 @@
             </div>
           ` : ''}
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     async function setLeadStatus(id, status) {

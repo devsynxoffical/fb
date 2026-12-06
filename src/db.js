@@ -58,6 +58,7 @@ export async function initDb() {
         intent_score INTEGER NOT NULL DEFAULT 0,
         category TEXT DEFAULT 'general',
         summary TEXT,
+        phone_number TEXT,
         contact_info TEXT,
         suggested_reply TEXT,
         status TEXT NOT NULL DEFAULT 'new',
@@ -69,6 +70,7 @@ export async function initDb() {
 
       ALTER TABLE groups ADD COLUMN IF NOT EXISTS source_mode TEXT NOT NULL DEFAULT 'playwright';
       ALTER TABLE leads ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'playwright';
+      ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone_number TEXT;
 
       CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
       CREATE INDEX IF NOT EXISTS idx_leads_is_buyer ON leads(is_buyer);
@@ -131,6 +133,7 @@ export async function initDb() {
       intent_score INTEGER NOT NULL DEFAULT 0,
       category TEXT DEFAULT 'general',
       summary TEXT,
+      phone_number TEXT,
       contact_info TEXT,
       suggested_reply TEXT,
       status TEXT NOT NULL DEFAULT 'new',
@@ -170,6 +173,9 @@ export async function initDb() {
   const leadCols = sqliteDb.prepare('PRAGMA table_info(leads)').all().map((c) => c.name);
   if (!leadCols.includes('source')) {
     sqliteDb.exec("ALTER TABLE leads ADD COLUMN source TEXT NOT NULL DEFAULT 'playwright';");
+  }
+  if (!leadCols.includes('phone_number')) {
+    sqliteDb.exec('ALTER TABLE leads ADD COLUMN phone_number TEXT;');
   }
 
   console.log(`[DB] Connected to SQLite (${resolvedPath})`);
@@ -311,11 +317,11 @@ export async function insertLead(lead) {
     `INSERT INTO leads (
       post_hash, post_url, group_id, group_name, author_name, author_url,
       post_text, language, is_buyer, intent_score, category, summary,
-      contact_info, suggested_reply, status, source, raw_timestamp, created_at, updated_at
+      phone_number, contact_info, suggested_reply, status, source, raw_timestamp, created_at, updated_at
     ) VALUES (
       $1, $2, $3, $4, $5, $6,
       $7, $8, $9, $10, $11, $12,
-      $13, $14, $15, $16, $17, $18, $19
+      $13, $14, $15, $16, $17, $18, $19, $20
     )
     ON CONFLICT (post_hash) DO NOTHING
     RETURNING *`,
@@ -332,6 +338,7 @@ export async function insertLead(lead) {
       Number(lead.intent_score || 0),
       lead.category || 'general',
       lead.summary || null,
+      lead.phone_number || null,
       lead.contact_info || null,
       lead.suggested_reply || null,
       lead.status || 'new',
@@ -361,7 +368,7 @@ export async function listLeads({ status, onlyBuyers = true, search = '', limit 
     params.push(q);
     const idx = params.length;
     clauses.push(
-      `(LOWER(post_text) LIKE $${idx} OR LOWER(COALESCE(summary, '')) LIKE $${idx} OR LOWER(COALESCE(author_name, '')) LIKE $${idx} OR LOWER(COALESCE(group_name, '')) LIKE $${idx} OR LOWER(COALESCE(contact_info, '')) LIKE $${idx})`
+      `(LOWER(post_text) LIKE $${idx} OR LOWER(COALESCE(summary, '')) LIKE $${idx} OR LOWER(COALESCE(author_name, '')) LIKE $${idx} OR LOWER(COALESCE(group_name, '')) LIKE $${idx} OR LOWER(COALESCE(phone_number, '')) LIKE $${idx} OR LOWER(COALESCE(contact_info, '')) LIKE $${idx})`
     );
   }
 
