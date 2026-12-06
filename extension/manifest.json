@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "FB Group Lead Flow Collector",
+  "version": "1.0.0",
+  "description": "Safely captures posts from Facebook Groups you browse and sends them to your FB Group Lead Flow server for AI buyer classification.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "https://www.facebook.com/groups/*",
+    "http://localhost:*/*",
+    "https://*.up.railway.app/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.facebook.com/groups/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "FB Group Lead Flow"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "fb-group-lead-flow",
+  "version": "1.0.0",
+  "description": "Automated Facebook Group lead fetcher, multilingual AI classifier, database, and dashboard ready for Railway.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "worker:once": "node src/run-once.js",
+    "login": "node scripts/export-cookies.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "node-cron": "^3.0.3",
+    "pg": "^8.13.1",
+    "playwright": "1.52.0"
+  }
+}

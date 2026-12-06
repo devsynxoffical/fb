@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FB Group Lead Flow</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #131a2e;
+      --surface-2: #1b2440;
+      --border: #273255;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+    .badge {
+      font-size: 12px; padding: 3px 8px; border-radius: 999px; font-weight: 600;
+      background: rgba(59,130,246,0.18); color: #93c5fd;
+    }
+    .badge.green { background: rgba(16,185,129,0.18); color: #6ee7b7; }
+    .badge.amber { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .badge.red { background: rgba(239,68,68,0.18); color: #fca5a5; }
+    .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    button, .btn {
+      background: var(--accent); color: #fff; border: none; padding: 8px 14px;
+      border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    button:hover, .btn:hover { background: var(--accent-hover); }
+    button.secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    button.secondary:hover { background: #233055; }
+    button.danger { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 60px; }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 20px; flex-wrap: wrap; }
+    .tab {
+      background: transparent; color: var(--muted); border: none; border-bottom: 2px solid transparent;
+      border-radius: 0; padding: 10px 14px; font-size: 14px;
+    }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+    input, select, textarea {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 12px;
+    }
+    .lead-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .lead-meta { font-size: 13px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .lead-text {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; margin: 12px 0; white-space: pre-wrap; font-size: 14px;
+    }
+    .lead-summary { font-size: 14px; color: #cbd5e1; margin-top: 8px; }
+    .reply-box {
+      background: rgba(59,130,246,0.08); border: 1px dashed rgba(59,130,246,0.4);
+      border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; margin-top: 12px; }
+    .full { width: 100%; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--surface-2); border: 1px solid var(--accent);
+      color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 50;
+    }
+    .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>⚡ FB Group Lead Flow</span>
+      <span id="dbBadge" class="badge">DB</span>
+      <span id="phoneFilterBadge" class="badge green">📞 Numbers Only</span>
+      <span id="workerBadge" class="badge green">Idle</span>
+    </div>
+    <div class="actions">
+      <span id="workerMsg" style="font-size:12px;color:var(--muted);"></span>
+      <button id="runNowBtn" onclick="triggerRun()">▶ Run Scan Now</button>
+      <button class="secondary" onclick="refreshAll()">↻ Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">New Buyer Leads</div><div id="statNew" class="stat-value">0</div></div>
+      <div class="stat-card"><div class="stat-label">Total Buyer Leads</div><div id="statBuyers" class="stat-value">0</div></div>
+      <div class="stat-card"><div class="stat-label">Contacted</div><div id="statContacted" class="stat-value">0</div></div>
+      <div class="stat-card"><div class="stat-label">Won</div><div id="statWon" class="stat-value">0</div></div>
+      <div class="stat-card"><div class="stat-label">Active Groups</div><div id="statGroups" class="stat-value">0</div></div>
+      <div class="stat-card"><div class="stat-label">Posts Scanned</div><div id="statScanned" class="stat-value">0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('leads', this)">Leads</button>
+      <button class="tab" onclick="switchTab('groups', this)">Groups</button>
+      <button class="tab" onclick="switchTab('runs', this)">Scan Runs</button>
+      <button class="tab" onclick="switchTab('settings', this)">Settings & Auth</button>
+    </div>
+
+    <!-- LEADS TAB -->
+    <section id="tab-leads" class="panel active">
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="Search post, author, phone, group..." oninput="loadLeads()" style="min-width:260px;flex:1;" />
+        <select id="statusFilter" onchange="loadLeads()">
+          <option value="all">All Statuses</option>
+          <option value="new" selected>New</option>
+          <option value="contacted">Contacted</option>
+          <option value="replied">Replied</option>
+          <option value="won">Won</option>
+          <option value="ignored">Ignored</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+          <input id="onlyBuyersToggle" type="checkbox" checked onchange="loadLeads()" />
+          Only Buyer Leads
+        </label>
+      </div>
+      <div id="leadsList"></div>
+    </section>
+
+    <!-- GROUPS TAB -->
+    <section id="tab-groups" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">Add Facebook Group</h3>
+        <div class="toolbar" style="margin-bottom:0;">
+          <input id="groupNameInput" placeholder="Group Name (e.g. Web Developer)" style="flex:1;min-width:180px;" />
+          <input id="groupUrlInput" placeholder="https://www.facebook.com/groups/503614587414188" style="flex:2;min-width:240px;" />
+          <select id="groupModeInput">
+            <option value="playwright">Playwright (Cookies — Public & Private)</option>
+            <option value="apify">Apify (No FB Account — Public Groups)</option>
+            <option value="extension">Chrome Extension Only</option>
+          </select>
+          <button onclick="addGroup()">+ Add Group</button>
+        </div>
+      </div>
+      <div id="groupsList"></div>
+    </section>
+
+    <!-- RUNS TAB -->
+    <section id="tab-runs" class="panel">
+      <div class="card" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Status</th>
+              <th>Groups</th>
+              <th>Scanned</th>
+              <th>New Leads</th>
+              <th>Started</th>
+              <th>Notes / Error</th>
+            </tr>
+          </thead>
+          <tbody id="runsTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0;">Facebook Session Cookies</h3>
+          <p style="font-size:13px;color:var(--muted);">
+            Run <code>npm run login</code> locally (or export cookies via Cookie-Editor) and paste the JSON or base64 string below.
+            Status: <strong id="cookieStatus">Checking...</strong>
+          </p>
+          <label>FB Cookies (JSON array or base64)</label>
+          <textarea id="cookiesInput" class="full" rows="5" placeholder='[{"name":"c_user","value":"..."}, ...]'></textarea>
+
+          <label>Poll Interval (minutes, min 2)</label>
+          <input id="pollIntervalInput" type="number" min="2" max="180" value="10" class="full" />
+
+          <label style="display:flex;align-items:center;gap:8px;color:var(--text);cursor:pointer;margin-top:14px;">
+            <input id="requirePhoneInput" type="checkbox" checked />
+            Only save &amp; alert posts that contain a Phone / WhatsApp number
+          </label>
+
+          <div style="margin-top:14px;">
+            <button onclick="saveSettings()">Save Session &amp; Schedule</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">AI Classifier & Instant Alerts</h3>
+          <label>Gemini API Key (recommended — English/Arabic/French)</label>
+          <input id="geminiKeyInput" type="password" class="full" placeholder="Leave blank to keep existing" />
+
+          <label>OpenAI API Key (optional alternative)</label>
+          <input id="openaiKeyInput" type="password" class="full" placeholder="Leave blank to keep existing" />
+
+          <label>Telegram Bot Token</label>
+          <input id="tgTokenInput" type="password" class="full" placeholder="123456:ABC-..." />
+
+          <label>Telegram Chat ID</label>
+          <input id="tgChatInput" type="text" class="full" placeholder="e.g. 987654321" />
+
+          <label>Webhook URL (Slack / Discord / n8n / Make / WhatsApp bridge)</label>
+          <input id="webhookInput" type="url" class="full" placeholder="https://..." />
+
+          <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+            <button onclick="saveSettings()">Save Keys & Alerts</button>
+            <button class="secondary" onclick="testNotification()">Send Test Alert</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:16px;">
+        <div class="card">
+          <h3 style="margin-top:0;">Approach 3: Apify (Public Groups — No FB Account)</h3>
+          <p style="font-size:13px;color:var(--muted);">
+            Status: <strong id="apifyStatus">Not configured</strong>. Set any public group to <em>Apify</em> mode, or point an Apify Actor webhook to:
+            <br/><code id="apifyWebhookHint"></code>
+          </p>
+          <label>Apify API Token</label>
+          <input id="apifyTokenInput" type="password" class="full" placeholder="apify_api_..." />
+
+          <label>Apify Actor ID</label>
+          <input id="apifyActorInput" type="text" class="full" placeholder="apify~facebook-groups-scraper" />
+
+          <div style="margin-top:14px;">
+            <button onclick="saveSettings()">Save Apify Settings</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Approach 1: Chrome Extension Collector</h3>
+          <p style="font-size:13px;color:var(--muted);">
+            Load the <code>extension/</code> folder as an unpacked extension in <code>chrome://extensions</code>. Point it to:
+            <br/><code id="extensionEndpointHint"></code>
+          </p>
+          <label>Ingest API Key (for Chrome Extension & Apify Webhook)</label>
+          <input id="ingestKeyInput" type="password" class="full" placeholder="Optional secret key (defaults to DASHBOARD_PASSWORD)" />
+
+          <div style="margin-top:14px;">
+            <button onclick="saveSettings()">Save Ingest Key</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <h3 style="margin-top:0;">Test Lead Classifier (English / Arabic / French)</h3>
+        <textarea id="testPostInput" class="full" rows="3" placeholder="Paste any sample Facebook group post here to test buyer detection..."></textarea>
+        <div style="margin-top:10px;display:flex;gap:10px;align-items:center;">
+          <button onclick="testClassify(false)">Classify Only</button>
+          <button class="secondary" onclick="testClassify(true)">Classify & Save to DB</button>
+        </div>
+        <pre id="testClassifyOutput" style="margin-top:12px;background:var(--bg);padding:12px;border-radius:8px;overflow:auto;display:none;"></pre>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`tab-${name}`).classList.add('active');
+      if (name === 'leads') loadLeads();
+      if (name === 'groups') loadGroups();
+      if (name === 'runs') loadRuns();
+      if (name === 'settings') loadSettings();
+    }
+
+    async function loadStats() {
+      const { stats, worker, dbMode } = await api('/api/stats');
+      document.getElementById('statNew').textContent = stats.newLeads;
+      document.getElementById('statBuyers').textContent = stats.totalBuyers;
+      document.getElementById('statContacted').textContent = stats.contactedLeads;
+      document.getElementById('statWon').textContent = stats.wonLeads;
+      document.getElementById('statGroups').textContent = `${stats.activeGroups}/${stats.totalGroups}`;
+      document.getElementById('statScanned').textContent = stats.totalScanned;
+      document.getElementById('dbBadge').textContent = dbMode.toUpperCase();
+
+      const badge = document.getElementById('workerBadge');
+      badge.textContent = worker.isRunning ? 'Scanning...' : worker.lastStatus;
+      badge.className = 'badge ' + (worker.isRunning ? 'amber' : worker.lastStatus === 'needs_auth' || worker.lastStatus === 'error' ? 'red' : 'green');
+      document.getElementById('workerMsg').textContent = worker.currentMessage || '';
+      document.getElementById('runNowBtn').disabled = worker.isRunning;
+    }
+
+    async function loadLeads() {
+      const status = document.getElementById('statusFilter').value;
+      const onlyBuyers = document.getElementById('onlyBuyersToggle').checked;
+      const search = document.getElementById('searchInput').value;
+      const { leads } = await api(`/api/leads?status=${encodeURIComponent(status)}&onlyBuyers=${onlyBuyers}&search=${encodeURIComponent(search)}`);
+      const container = document.getElementById('leadsList');
+      if (!leads.length) {
+        container.innerHTML = '<div class="empty">No leads match this filter yet. Add groups and run a scan!</div>';
+        return;
+      }
+
+      container.innerHTML = leads.map((l) => `
+        <div class="card">
+          <div class="lead-header">
+            <div>
+              <strong>${esc(l.author_name)}</strong>
+              <span class="badge ${l.intent_score >= 75 ? 'green' : 'amber'}">Score ${l.intent_score}</span>
+              <span class="badge">${esc(l.category)}</span>
+              <span class="badge">${esc(l.language)}</span>
+              <span class="badge" style="background:rgba(139,92,246,0.2);color:#c4b5fd;">${esc(l.source || 'playwright')}</span>
+              ${l.contact_info ? `<span class="badge green">📞 ${esc(l.contact_info)}</span>` : ''}
+              <div class="lead-meta">
+                <span>Group: <strong>${esc(l.group_name || 'Unknown')}</strong></span>
+                <span>•</span>
+                <span>${esc(l.raw_timestamp || new Date(l.created_at).toLocaleString())}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select onchange="setLeadStatus(${l.id}, this.value)">
+                ${['new','contacted','replied','won','ignored'].map((s) => `<option value="${s}" ${l.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              ${l.post_url ? `<a class="btn" href="${esc(l.post_url)}" target="_blank" rel="noopener">Open Post ↗</a>` : ''}
+            </div>
+          </div>
+          ${l.summary ? `<div class="lead-summary">${esc(l.summary)}</div>` : ''}
+          <div class="lead-text">${esc(l.post_text)}</div>
+          ${l.suggested_reply ? `
+            <div class="reply-box">
+              <span><strong>Suggested Reply:</strong> ${esc(l.suggested_reply)}</span>
+              <button class="secondary" onclick="copyText(${JSON.stringify(l.suggested_reply)})">Copy</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function setLeadStatus(id, status) {
+      await api(`/api/leads/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      toast(`Lead #${id} marked as ${status}`);
+      loadStats();
+    }
+
+    async function copyText(text) {
+      await navigator.clipboard.writeText(text);
+      toast('Reply copied to clipboard!');
+    }
+
+    async function loadGroups() {
+      const { groups } = await api('/api/groups');
+      const el = document.getElementById('groupsList');
+      if (!groups.length) {
+        el.innerHTML = '<div class="empty">No Facebook groups added yet. Paste a group URL above to start monitoring.</div>';
+        return;
+      }
+      el.innerHTML = groups.map((g) => `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <strong>${esc(g.name)}</strong>
+            <span class="badge ${g.enabled ? 'green' : 'red'}">${g.enabled ? 'Active' : 'Paused'}</span>
+            <div style="font-size:13px;color:var(--muted);margin-top:4px;">
+              <a href="${esc(g.url)}" target="_blank" style="color:#93c5fd;">${esc(g.url)}</a>
+              ${g.last_checked_at ? ` • Last checked: ${new Date(g.last_checked_at).toLocaleString()}` : ' • Never checked'}
+              ${g.last_error ? `<div style="color:#fca5a5;">Error: ${esc(g.last_error)}</div>` : ''}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select onchange="changeGroupMode(${g.id}, this.value)">
+              <option value="playwright" ${(g.source_mode || 'playwright') === 'playwright' ? 'selected' : ''}>Playwright</option>
+              <option value="apify" ${g.source_mode === 'apify' ? 'selected' : ''}>Apify</option>
+              <option value="extension" ${g.source_mode === 'extension' ? 'selected' : ''}>Extension</option>
+            </select>
+            <button class="secondary" onclick="toggleGroup(${g.id}, ${!g.enabled})">${g.enabled ? 'Pause' : 'Enable'}</button>
+            <button class="danger" onclick="removeGroup(${g.id})">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addGroup() {
+      const name = document.getElementById('groupNameInput').value;
+      const url = document.getElementById('groupUrlInput').value;
+      const source_mode = document.getElementById('groupModeInput').value;
+      if (!url.trim()) return toast('Please enter a Facebook group URL');
+      await api('/api/groups', { method: 'POST', body: JSON.stringify({ name, url, source_mode }) });
+      document.getElementById('groupNameInput').value = '';
+      document.getElementById('groupUrlInput').value = '';
+      toast('Group added!');
+      loadGroups();
+      loadStats();
+    }
+
+    async function changeGroupMode(id, source_mode) {
+      await api(`/api/groups/${id}`, { method: 'PATCH', body: JSON.stringify({ source_mode }) });
+      toast(`Group mode updated to ${source_mode}`);
+      loadGroups();
+    }
+
+    async function toggleGroup(id, enabled) {
+      await api(`/api/groups/${id}`, { method: 'PATCH', body: JSON.stringify({ enabled }) });
+      loadGroups();
+      loadStats();
+    }
+
+    async function removeGroup(id) {
+      if (!confirm('Remove this group?')) return;
+      await api(`/api/groups/${id}`, { method: 'DELETE' });
+      loadGroups();
+      loadStats();
+    }
+
+    async function loadRuns() {
+      const { runs } = await api('/api/runs');
+      const tbody = document.getElementById('runsTable');
+      if (!runs.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">No runs recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = runs.map((r) => `
+        <tr>
+          <td>#${r.id}</td>
+          <td><span class="badge ${r.status === 'success' ? 'green' : r.status === 'running' ? 'amber' : 'red'}">${esc(r.status)}</span></td>
+          <td>${r.groups_checked}</td>
+          <td>${r.posts_scanned}</td>
+          <td><strong>${r.new_leads}</strong></td>
+          <td>${new Date(r.started_at).toLocaleString()}</td>
+          <td style="color:var(--muted);">${esc(r.error_message || '')}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadSettings() {
+      const s = await api('/api/settings');
+      document.getElementById('cookieStatus').textContent = s.hasCookies
+        ? `Connected (${s.cookiesCount} cookies loaded)`
+        : 'Not configured';
+      document.getElementById('apifyStatus').textContent = s.hasApifyToken ? 'Connected' : 'Not configured';
+      document.getElementById('apifyActorInput').value = s.apifyActorId || 'apify~facebook-groups-scraper';
+      document.getElementById('apifyWebhookHint').textContent = `${window.location.origin}/api/ingest/apify`;
+      document.getElementById('extensionEndpointHint').textContent = window.location.origin;
+      document.getElementById('pollIntervalInput').value = s.pollIntervalMinutes;
+      document.getElementById('requirePhoneInput').checked = s.requirePhoneNumber !== false;
+      const pfBadge = document.getElementById('phoneFilterBadge');
+      pfBadge.textContent = s.requirePhoneNumber !== false ? '📞 Numbers Only' : 'All Posts';
+      pfBadge.className = 'badge ' + (s.requirePhoneNumber !== false ? 'green' : 'amber');
+      document.getElementById('tgChatInput').value = s.telegramChatId || '';
+      document.getElementById('webhookInput').value = s.webhookUrl || '';
+    }
+
+    async function saveSettings() {
+      try {
+        const payload = {
+          poll_interval_minutes: Number(document.getElementById('pollIntervalInput').value),
+          require_phone_number: document.getElementById('requirePhoneInput').checked,
+          apify_actor_id: document.getElementById('apifyActorInput').value,
+          telegram_chat_id: document.getElementById('tgChatInput').value,
+          webhook_url: document.getElementById('webhookInput').value,
+        };
+        const cookies = document.getElementById('cookiesInput').value.trim();
+        if (cookies) payload.fb_cookies_json = cookies;
+        const gemini = document.getElementById('geminiKeyInput').value.trim();
+        if (gemini) payload.gemini_api_key = gemini;
+        const openai = document.getElementById('openaiKeyInput').value.trim();
+        if (openai) payload.openai_api_key = openai;
+        const apifyToken = document.getElementById('apifyTokenInput').value.trim();
+        if (apifyToken) payload.apify_api_token = apifyToken;
+        const ingestKey = document.getElementById('ingestKeyInput').value.trim();
+        if (ingestKey) payload.ingest_api_key = ingestKey;
+        const tgToken = document.getElementById('tgTokenInput').value.trim();
+        if (tgToken) payload.telegram_bot_token = tgToken;
+
+        await api('/api/settings', { method: 'POST', body: JSON.stringify(payload) });
+        document.getElementById('cookiesInput').value = '';
+        toast('Settings saved!');
+        loadSettings();
+      } catch (err) {
+        toast('Error: ' + err.message);
+      }
+    }
+
+    async function testNotification() {
+      try {
+        const res = await api('/api/notifications/test', { method: 'POST' });
+        toast('Sent test alert via: ' + res.channels.join(', '));
+      } catch (err) {
+        toast('Error: ' + err.message);
+      }
+    }
+
+    async function testClassify(save) {
+      try {
+        const post_text = document.getElementById('testPostInput').value;
+        const res = await api('/api/leads/test-classify', {
+          method: 'POST',
+          body: JSON.stringify({ post_text, save }),
+        });
+        const out = document.getElementById('testClassifyOutput');
+        out.style.display = 'block';
+        out.textContent = JSON.stringify(res.classification, null, 2);
+        if (save) {
+          toast('Classified & saved to database!');
+          loadStats();
+        }
+      } catch (err) {
+        toast('Error: ' + err.message);
+      }
+    }
+
+    async function triggerRun() {
+      try {
+        await api('/api/runs/trigger', { method: 'POST' });
+        toast('Scan started in background!');
+        loadStats();
+        setTimeout(refreshAll, 3000);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadStats(), loadLeads(), loadGroups(), loadRuns()]);
+    }
+
+    refreshAll();
+    setInterval(loadStats, 15000);
+  </script>
+</body>
+</html>

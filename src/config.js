@@ -1,0 +1,25 @@
+import 'dotenv/config';
+
+export const config = {
+  port: Number(process.env.PORT || 3000),
+  dashboardPassword: process.env.DASHBOARD_PASSWORD || '',
+  ingestApiKey: process.env.INGEST_API_KEY || '',
+  databaseUrl: process.env.DATABASE_URL || '',
+  sqlitePath: process.env.SQLITE_PATH || './data/leads.db',
+  fbCookiesJson: process.env.FB_COOKIES_JSON || '',
+  apifyApiToken: process.env.APIFY_API_TOKEN || '',
+  apifyActorId: process.env.APIFY_ACTOR_ID || 'apify~facebook-groups-scraper',
+  workerEnabled: (process.env.WORKER_ENABLED || 'true').toLowerCase() !== 'false',
+  pollIntervalMinutes: Math.max(2, Number(process.env.POLL_INTERVAL_MINUTES || 10)),
+  maxPostsPerGroup: Math.max(5, Number(process.env.MAX_POSTS_PER_GROUP || 15)),
+  minIntentScore: Number(process.env.MIN_INTENT_SCORE || 45),
+  requirePhoneNumber: (process.env.REQUIRE_PHONE_NUMBER || 'true').toLowerCase() !== 'false',
+  headless: (process.env.HEADLESS || 'true').toLowerCase() !== 'false',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  openaiApiKey: process.env.OPENAI_API_KEY || '',
+  openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
+  telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+  webhookUrl: process.env.WEBHOOK_URL || '',
+};
